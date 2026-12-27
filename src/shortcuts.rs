@@ -103,21 +103,28 @@ impl ShortcutStore {
     }
 
     pub fn add_or_replace(&mut self, old: Option<&Binding>, binding: Binding, action: Action) -> Result<(), cosmic_config::Error> {
+        // Remove old binding override first (when editing)
         if let Some(old) = old {
-            // if old was a default binding, mark it disabled
-            if self.defaults.0.get(old).is_some() && self.custom.0.get(old).is_none() {
-                self.custom.0.insert(old.clone(), Action::Disable);
+            if old != &binding {
+                if self.defaults.0.get(old).is_some() {
+                    // default binding was being overridden/removed: mark disabled
+                    self.custom.0.insert(old.clone(), Action::Disable);
+                } else {
+                    self.custom.0.remove(old);
+                }
             } else {
+                // same key, will be replaced below
                 self.custom.0.remove(old);
             }
         }
-        // if replacing a default binding with different action, disable default
+
+        // Apply new binding
         if let Some(default_action) = self.defaults.0.get(&binding) {
             if *default_action != action {
-                // overriding default: store new action
+                // overriding a default binding with a different action
                 self.custom.0.insert(binding, action);
             } else {
-                // same as default: remove override
+                // matches default: no custom override needed
                 self.custom.0.remove(&binding);
             }
         } else {

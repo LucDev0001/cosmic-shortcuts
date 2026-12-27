@@ -1,10 +1,10 @@
 [package]
 name = "cosmic-shortcuts"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 license = "GPL-3.0-only"
 description = "Keyboard shortcuts viewer and editor for the COSMIC desktop"
-repository = "https://github.com/luc/cosmic-shortcuts"
+repository = "https://github.com/LucDev0001/cosmic-shortcuts"
 
 [dependencies]
 cosmic-config = { git = "https://github.com/pop-os/libcosmic" }

@@ -401,12 +401,13 @@ impl AppModel {
 
     fn about_view(&self) -> Element<'_, Message> {
         let spacing = theme::active().cosmic().spacing;
-        widget::column::with_capacity(4)
+        widget::column::with_capacity(5)
             .spacing(spacing.space_s)
             .push(text::title3(fl!("app-title")))
             .push(text::body("A simple keyboard shortcuts viewer/editor for the COSMIC desktop."))
-            .push(text::body("Reads and writes COSMIC's native shortcuts config (cosmic-config)."))
-            .push(button::standard(fl!("repository")).on_press(Message::OpenSystemSettings)) // placeholder
+            .push(text::body("Reads and writes COSMIC's native shortcuts config (cosmic-config), so it stays 100% compatible with COSMIC Settings."))
+            .push(text::caption(format!("Config: {}", "com.system76.CosmicSettings.Shortcuts (custom)")))
+            .push(button::standard("Open COSMIC Keyboard Settings").on_press(Message::OpenSystemSettings))
             .into()
     }
 
