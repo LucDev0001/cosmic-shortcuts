@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Keyboard Shortcuts
+Name[pt_BR]=Atalhos de Teclado
+Comment=View and customize COSMIC keyboard shortcuts
+Comment[pt_BR]=Visualize e personalize os atalhos de teclado do COSMIC
+Exec=cosmic-shortcuts
+Icon=io.github.luc.cosmic-shortcuts
+Terminal=false
+Type=Application
+Categories=Settings;System;Utility;
+Keywords=keyboard;shortcuts;keys;hotkeys;cosmic;
+StartupNotify=true

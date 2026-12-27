@@ -1,0 +1,27 @@
+[package]
+name = "cosmic-shortcuts"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Keyboard shortcuts viewer and editor for the COSMIC desktop"
+repository = "https://github.com/luc/cosmic-shortcuts"
+
+[dependencies]
+cosmic-config = { git = "https://github.com/pop-os/libcosmic" }
+cosmic-settings-config = { git = "https://github.com/pop-os/cosmic-settings-daemon" }
+dirs = "6"
+i18n-embed = { version = "0.15", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.9"
+open = "5"
+ron = "0.8"
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+default-features = false
+features = ["dbus-config", "multi-window", "tokio", "winit", "wayland", "wgpu", "about"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
