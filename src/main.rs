@@ -92,16 +92,11 @@ impl Application for AppModel {
         ]
     }
 
-    fn context_drawer(&self) -> cosmic::app::context_drawer::ContextDrawer<'_, Self::Message> {
-        cosmic::app::context_drawer::context_drawer(widget::text::body(""), Message::Reload)
-            .title(fl!("about"))
-    }
-
     fn view(&self) -> Element<'_, Self::Message> {
         let spacing = theme::active().cosmic().spacing;
 
         // Sidebar categories
-        let mut nav = widget::list_column().spacing(4);
+        let mut nav = widget::list_column();
         nav = nav.add(self.category_button(None, fl!("category-all")));
         for cat in Category::all() {
             nav = nav.add(self.category_button(Some(*cat), cat.label()));
