@@ -1,5 +1,5 @@
 app-title = Keyboard Shortcuts
-search = Search by action or shortcut...
+search = Search action or shortcut...
 category-all = All
 category-navigation = Navigation
 category-windows = Manage windows

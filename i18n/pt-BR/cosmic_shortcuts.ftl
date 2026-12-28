@@ -1,5 +1,5 @@
 app-title = Atalhos de Teclado
-search = Pesquisar por ação ou atalho...
+search = Buscar ação ou atalho...
 category-all = Todos
 category-navigation = Navegação
 category-windows = Gerenciar janelas
