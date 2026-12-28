@@ -12,7 +12,7 @@ use std::str::FromStr;
 fn main() -> cosmic::iced::Result {
     i18n::init();
     let settings = cosmic::app::Settings::default()
-        .size(cosmic::iced::Size::new(980.0, 720.0));
+        .size(cosmic::iced::Size::new(1040.0, 760.0));
     cosmic::app::run::<AppModel>(settings, ())
 }
 
@@ -32,11 +32,15 @@ enum Message {
     ConfirmReset(bool),
     Reload,
     OpenSystemSettings,
+    ToggleMenu,
+    OpenAbout,
+    OpenRepository,
+    CloseAbout,
 }
 
 #[derive(Clone, Debug)]
 struct CustomForm {
-    index: Option<usize>, // index into custom_entries()
+    index: Option<usize>,
     binding: String,
     command: String,
     description: String,
@@ -50,6 +54,8 @@ struct AppModel {
     selected: Option<Category>,
     form: Option<CustomForm>,
     confirm_reset: bool,
+    menu_open: bool,
+    show_about: bool,
 }
 
 impl Application for AppModel {
@@ -69,6 +75,8 @@ impl Application for AppModel {
             selected: None,
             form: None,
             confirm_reset: false,
+            menu_open: false,
+            show_about: false,
         };
         app.core.window.header_title = fl!("app-title");
         (app, Task::none())
@@ -78,8 +86,8 @@ impl Application for AppModel {
         vec![
             widget::text_input(fl!("search"), &self.search)
                 .on_input(Message::Search)
-                .width(Length::Fixed(280.0))
-                .into()
+                .width(Length::Fixed(320.0))
+                .into(),
         ]
     }
 
@@ -89,21 +97,24 @@ impl Application for AppModel {
                 .tooltip("Reload")
                 .on_press(Message::Reload)
                 .into(),
+            widget::button::icon(icon::from_name("view-more-symbolic"))
+                .tooltip(fl!("about"))
+                .on_press(Message::ToggleMenu)
+                .into(),
         ]
     }
 
     fn view(&self) -> Element<'_, Self::Message> {
         let spacing = theme::active().cosmic().spacing;
 
-        // Sidebar categories
         let mut nav = widget::list_column();
         nav = nav.add(self.category_button(None, fl!("category-all")));
         for cat in Category::all() {
             nav = nav.add(self.category_button(Some(*cat), cat.label()));
         }
         let sidebar = container(nav)
-            .padding(8)
-            .width(Length::Fixed(240.0))
+            .padding(10)
+            .width(Length::Fixed(250.0))
             .height(Length::Fill)
             .class(cosmic::theme::Container::Card);
 
@@ -113,25 +124,91 @@ impl Application for AppModel {
             self.list_view()
         };
 
-        let main_col = widget::column::with_capacity(2)
+        let mut main_col = widget::column::with_capacity(4)
             .spacing(spacing.space_m)
-            .push(content)
             .width(Length::Fill);
 
-        widget::row::with_capacity(2)
+        if self.menu_open {
+            let menu_card = container(
+                widget::column::with_capacity(2)
+                    .spacing(4)
+                    .push(
+                        button::custom(text::body(fl!("about")))
+                            .on_press(Message::OpenAbout)
+                            .padding([8, 12])
+                            .width(Length::Fill)
+                            .class(button::ButtonClass::Text),
+                    )
+                    .push(
+                        button::custom(text::body(fl!("repository")))
+                            .on_press(Message::OpenRepository)
+                            .padding([8, 12])
+                            .width(Length::Fill)
+                            .class(button::ButtonClass::Text),
+                    ),
+            )
+            .padding(8)
+            .width(Length::Fixed(220.0))
+            .class(cosmic::theme::Container::Card);
+
+            main_col = main_col.push(
+                widget::row::with_capacity(2)
+                    .push(widget::horizontal_space())
+                    .push(menu_card)
+                    .width(Length::Fill),
+            );
+        }
+
+        if self.show_about {
+            let about = container(
+                widget::column::with_capacity(6)
+                    .spacing(10)
+                    .push(text::title3(fl!("app-title")))
+                    .push(text::body(
+                        "A modern keyboard shortcuts viewer for the COSMIC desktop. Browse defaults, search quickly, and manage custom shortcuts using COSMIC's native config.",
+                    ))
+                    .push(text::caption("Config: com.system76.CosmicSettings.Shortcuts (custom)"))
+                    .push(text::caption("Repository: https://github.com/LucDev0001/cosmic-shortcuts"))
+                    .push(
+                        widget::row::with_capacity(3)
+                            .spacing(spacing.space_s)
+                            .push(button::suggested(fl!("repository")).on_press(Message::OpenRepository))
+                            .push(button::standard("COSMIC Settings").on_press(Message::OpenSystemSettings))
+                            .push(button::standard(fl!("cancel")).on_press(Message::CloseAbout))
+                            .align_y(Alignment::Center),
+                    ),
+            )
+            .padding(20)
+            .width(Length::Fill)
+            .class(cosmic::theme::Container::Card);
+            main_col = main_col.push(about);
+        }
+
+        main_col = main_col.push(content);
+
+        let page = widget::row::with_capacity(2)
             .spacing(spacing.space_m)
             .padding([spacing.space_m, spacing.space_m])
             .push(sidebar)
-            .push(main_col)
-            .into()
+            .push(main_col);
+
+        page.into()
     }
 
     fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
         match message {
             Message::Search(s) => self.search = s,
-            Message::SelectCategory(cat) => { self.selected = cat; self.confirm_reset = false; }
-            Message::Reload => { self.store.reload(); }
+            Message::SelectCategory(cat) => {
+                self.selected = cat;
+                self.confirm_reset = false;
+                self.menu_open = false;
+            }
+            Message::Reload => {
+                self.store.reload();
+                self.menu_open = false;
+            }
             Message::AddShortcut => {
+                self.menu_open = false;
                 self.form = Some(CustomForm {
                     index: None,
                     binding: String::new(),
@@ -168,7 +245,7 @@ impl Application for AppModel {
             Message::FormCommand(v) => if let Some(f) = &mut self.form { f.command = v; },
             Message::FormDescription(v) => if let Some(f) = &mut self.form { f.description = v; },
             Message::SaveForm => { self.save_form(); }
-            Message::ResetDefaults => { self.confirm_reset = true; }
+            Message::ResetDefaults => { self.confirm_reset = true; self.menu_open = false; }
             Message::ConfirmReset(yes) => {
                 if yes { let _ = self.store.reset_defaults(); self.store.reload(); }
                 self.confirm_reset = false;
@@ -176,6 +253,15 @@ impl Application for AppModel {
             Message::OpenSystemSettings => {
                 let _ = std::process::Command::new("cosmic-settings").arg("keyboard").spawn();
             }
+            Message::ToggleMenu => { self.menu_open = !self.menu_open; }
+            Message::OpenAbout => { self.show_about = true; self.menu_open = false; }
+            Message::OpenRepository => {
+                let _ = std::process::Command::new("xdg-open")
+                    .arg("https://github.com/LucDev0001/cosmic-shortcuts")
+                    .spawn();
+                self.menu_open = false;
+            }
+            Message::CloseAbout => { self.show_about = false; }
         }
         Task::none()
     }
@@ -184,12 +270,51 @@ impl Application for AppModel {
 impl AppModel {
     fn category_button(&self, cat: Option<Category>, label: String) -> Element<'_, Message> {
         let selected = self.selected == cat;
-        let btn = button::custom(text::body(label))
+        let btn = button::custom(
+            widget::row::with_capacity(2)
+                .spacing(10)
+                .align_y(Alignment::Center)
+                .push(text::body(label))
+        )
             .on_press(Message::SelectCategory(cat))
-            .padding([8, 12])
+            .padding([10, 14])
             .width(Length::Fill)
             .class(if selected { button::ButtonClass::Suggested } else { button::ButtonClass::Text });
         btn.into()
+    }
+
+    fn keycaps<'a>(binding: &str) -> Element<'a, Message> {
+        let parts: Vec<String> = binding
+            .split('+')
+            .filter(|p| !p.trim().is_empty())
+            .map(|p| p.trim().to_string())
+            .collect();
+        if parts.is_empty() {
+            return text::caption("—").into();
+        }
+
+        let mut row = widget::row::with_capacity(parts.len() * 2).spacing(6).align_y(Alignment::Center);
+        for (i, part) in parts.iter().enumerate() {
+            if i > 0 {
+                row = row.push(text::caption("+"));
+            }
+            let key = container(text::body(part.clone()))
+                .padding([4, 10])
+                .class(cosmic::theme::Container::Card);
+            row = row.push(key);
+        }
+        row.into()
+    }
+
+    fn bindings_row<'a>(bindings: &[Binding]) -> Element<'a, Message> {
+        if bindings.is_empty() {
+            return text::caption("—").into();
+        }
+        let mut col = widget::column::with_capacity(bindings.len()).spacing(6);
+        for b in bindings {
+            col = col.push(Self::keycaps(&b.to_string()));
+        }
+        col.into()
     }
 
     fn list_view(&self) -> Element<'_, Message> {
@@ -199,7 +324,12 @@ impl AppModel {
 
         let mut col = widget::column::with_capacity(16).spacing(spacing.space_m);
 
-        // top actions
+        let header = widget::column::with_capacity(2)
+            .spacing(4)
+            .push(text::title3(fl!("app-title")))
+            .push(text::caption("Browse COSMIC shortcuts by category, or search by action and key combo."));
+        col = col.push(header);
+
         let actions = widget::row::with_capacity(3)
             .spacing(spacing.space_s)
             .push(button::suggested(fl!("add-shortcut")).on_press(Message::AddShortcut))
@@ -236,24 +366,18 @@ impl AppModel {
             col = col.push(text::title4(cat.label()));
             let mut section = settings::section();
             for entry in filtered {
-                let binds = if entry.bindings.is_empty() {
-                    "—".to_string()
-                } else {
-                    entry.bindings.iter().map(|b| b.to_string()).collect::<Vec<_>>().join("  |  ")
-                };
-                let mut row = widget::row::with_capacity(3)
+                let mut right = widget::row::with_capacity(2)
                     .spacing(spacing.space_s)
                     .align_y(Alignment::Center)
-                    .push(text::body(binds));
+                    .push(Self::bindings_row(&entry.bindings));
                 if entry.is_modified {
-                    row = row.push(container(text::caption(fl!("modified-badge"))).padding([2,8]).class(cosmic::theme::Container::Card));
+                    right = right.push(container(text::caption(fl!("modified-badge"))).padding([2,8]).class(cosmic::theme::Container::Card));
                 }
-                section = section.add(settings::item(entry.description, row));
+                section = section.add(settings::item(entry.description, right));
             }
             col = col.push(section);
         }
 
-        // also show custom entries in "All"
         if self.selected.is_none() {
             if let Some(items) = grouped.get(&Category::Custom) {
                 let filtered: Vec<ShortcutEntry> = items.iter().filter(|e| {
@@ -265,8 +389,7 @@ impl AppModel {
                     col = col.push(text::title4(Category::Custom.label()));
                     let mut section = settings::section();
                     for entry in filtered {
-                        let binds = entry.bindings.iter().map(|b| b.to_string()).collect::<Vec<_>>().join("  |  ");
-                        section = section.add(settings::item(entry.description, text::body(binds)));
+                        section = section.add(settings::item(entry.description, Self::bindings_row(&entry.bindings)));
                     }
                     col = col.push(section);
                 }
@@ -280,7 +403,7 @@ impl AppModel {
                     .push(text::title3(fl!("no-results")))
                     .push(text::body(fl!("no-results-desc")))
                     .align_x(Alignment::Center)
-            ).width(Length::Fill).padding(40));
+            ).width(Length::Fill).padding(40).class(cosmic::theme::Container::Card));
         }
 
         widget::scrollable(col).into()
@@ -289,6 +412,12 @@ impl AppModel {
     fn custom_view(&self) -> Element<'_, Message> {
         let spacing = theme::active().cosmic().spacing;
         let mut col = widget::column::with_capacity(8).spacing(spacing.space_m);
+
+        let header = widget::column::with_capacity(2)
+            .spacing(4)
+            .push(text::title3(fl!("category-custom")))
+            .push(text::caption("Create your own shortcuts. They are saved in COSMIC's native custom shortcuts config."));
+        col = col.push(header);
 
         let actions = widget::row::with_capacity(3)
             .spacing(spacing.space_s)
@@ -335,7 +464,7 @@ impl AppModel {
                 let row = widget::row::with_capacity(4)
                     .spacing(spacing.space_s)
                     .align_y(Alignment::Center)
-                    .push(text::body(binding.to_string()))
+                    .push(Self::keycaps(&binding.to_string()))
                     .push(text::caption(cmd_text))
                     .push(button::standard(fl!("edit-shortcut")).on_press(Message::EditCustom(idx)))
                     .push(button::destructive(fl!("delete")).on_press(Message::DeleteCustom(idx)));
@@ -350,9 +479,9 @@ impl AppModel {
     fn form_view<'a>(&'a self, form: &'a CustomForm) -> Element<'a, Message> {
         let spacing = theme::active().cosmic().spacing;
         let title = if form.index.is_some() { fl!("edit-shortcut") } else { fl!("add-shortcut") };
-        let mut col = widget::column::with_capacity(6).spacing(spacing.space_s);
+        let mut col = widget::column::with_capacity(8).spacing(spacing.space_s);
         col = col.push(text::title4(title));
-        col = col.push(text::caption("Binding (ex: Super+Shift+T, Ctrl+Alt+F). Use COSMIC format."));
+        col = col.push(text::caption("Binding (example: Super+Shift+T). Use the COSMIC shortcut format."));
         col = col.push(widget::text_input("Super+Return", &form.binding).on_input(Message::FormBinding));
         col = col.push(text::caption(fl!("command")));
         col = col.push(widget::text_input(fl!("command-placeholder"), &form.command).on_input(Message::FormCommand));
@@ -388,7 +517,6 @@ impl AppModel {
             binding.description = Some(description);
         }
 
-        // Determine old binding if editing
         let old_binding = if let Some(idx) = form.index {
             let items = self.store.custom_entries();
             items.get(idx).map(|(b, _)| b.clone())
