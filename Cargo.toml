@@ -9,11 +9,8 @@ repository = "https://github.com/LucDev0001/cosmic-shortcuts"
 [dependencies]
 cosmic-config = { git = "https://github.com/pop-os/libcosmic" }
 cosmic-settings-config = { git = "https://github.com/pop-os/cosmic-settings-daemon" }
-dirs = "6"
 i18n-embed = { version = "0.15", features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl = "0.9"
-open = "5"
-ron = "0.8"
 rust-embed = "8"
 serde = { version = "1", features = ["derive"] }
 

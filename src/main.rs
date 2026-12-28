@@ -4,9 +4,8 @@ mod shortcuts;
 use cosmic::app::{Core, Task};
 use cosmic::iced::{Alignment, Length};
 use cosmic::widget::{self, button, container, icon, settings, text};
-use cosmic::{Application, Element, cosmic_theme, theme};
-use cosmic_config::ConfigGet;
-use cosmic_settings_config::shortcuts::{Action, Binding, Shortcuts};
+use cosmic::{Application, Element, theme};
+use cosmic_settings_config::shortcuts::{Action, Binding};
 use shortcuts::{Category, ShortcutEntry, ShortcutStore};
 use std::str::FromStr;
 
@@ -33,12 +32,6 @@ enum Message {
     ConfirmReset(bool),
     Reload,
     OpenSystemSettings,
-    ToggleContextPage(ContextPage),
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum ContextPage {
-    About,
 }
 
 #[derive(Clone, Debug)]
@@ -57,7 +50,6 @@ struct AppModel {
     selected: Option<Category>,
     form: Option<CustomForm>,
     confirm_reset: bool,
-    context_page: ContextPage,
 }
 
 impl Application for AppModel {
@@ -77,7 +69,6 @@ impl Application for AppModel {
             selected: None,
             form: None,
             confirm_reset: false,
-            context_page: ContextPage::About,
         };
         app.core.window.header_title = fl!("app-title");
         (app, Task::none())
@@ -95,36 +86,28 @@ impl Application for AppModel {
     fn header_end(&self) -> Vec<Element<'_, Self::Message>> {
         vec![
             widget::button::icon(icon::from_name("view-refresh-symbolic"))
-                .tooltip(fl!("reset-defaults")) // reuse icon; tooltip not critical
+                .tooltip("Reload")
                 .on_press(Message::Reload)
-                .into(),
-            widget::button::icon(icon::from_name("help-about-symbolic"))
-                .tooltip(fl!("about"))
-                .on_press(Message::ToggleContextPage(ContextPage::About))
                 .into(),
         ]
     }
 
-    fn context_drawer(&self) -> Option<cosmic::app::context_drawer::ContextDrawer<'_, Self::Message>> {
-        if !self.core.window.show_context {
-            return None;
-        }
-        Some(cosmic::app::context_drawer::context_drawer(
-            self.about_view(),
-            Message::ToggleContextPage(ContextPage::About),
-        ).title(fl!("about")))
+    fn context_drawer(&self) -> cosmic::app::context_drawer::ContextDrawer<'_, Self::Message> {
+        cosmic::app::context_drawer::context_drawer(widget::text::body(""), Message::Reload)
+            .title(fl!("about"))
     }
 
     fn view(&self) -> Element<'_, Self::Message> {
         let spacing = theme::active().cosmic().spacing;
 
         // Sidebar categories
-        let mut nav = widget::list_column().padding(8).spacing(4);
+        let mut nav = widget::list_column().spacing(4);
         nav = nav.add(self.category_button(None, fl!("category-all")));
         for cat in Category::all() {
             nav = nav.add(self.category_button(Some(*cat), cat.label()));
         }
         let sidebar = container(nav)
+            .padding(8)
             .width(Length::Fixed(240.0))
             .height(Length::Fill)
             .class(cosmic::theme::Container::Card);
@@ -198,14 +181,6 @@ impl Application for AppModel {
             Message::OpenSystemSettings => {
                 let _ = std::process::Command::new("cosmic-settings").arg("keyboard").spawn();
             }
-            Message::ToggleContextPage(page) => {
-                if self.core.window.show_context && self.context_page == page {
-                    self.core.window.show_context = false;
-                } else {
-                    self.context_page = page;
-                    self.core.window.show_context = true;
-                }
-            }
         }
         Task::none()
     }
@@ -257,10 +232,10 @@ impl AppModel {
             if *cat == Category::Custom { continue; }
             if let Some(sel) = self.selected { if sel != *cat { continue; } }
             let Some(items) = grouped.get(cat) else { continue; };
-            let filtered: Vec<&ShortcutEntry> = items.iter().filter(|e| {
+            let filtered: Vec<ShortcutEntry> = items.iter().filter(|e| {
                 query.is_empty() || e.description.to_lowercase().contains(&query)
                     || e.bindings.iter().any(|b| b.to_string().to_lowercase().contains(&query))
-            }).collect();
+            }).cloned().collect();
             if filtered.is_empty() { continue; }
             any = true;
             col = col.push(text::title4(cat.label()));
@@ -278,7 +253,7 @@ impl AppModel {
                 if entry.is_modified {
                     row = row.push(container(text::caption(fl!("modified-badge"))).padding([2,8]).class(cosmic::theme::Container::Card));
                 }
-                section = section.add(settings::item(&entry.description, row));
+                section = section.add(settings::item(entry.description, row));
             }
             col = col.push(section);
         }
@@ -286,17 +261,17 @@ impl AppModel {
         // also show custom entries in "All"
         if self.selected.is_none() {
             if let Some(items) = grouped.get(&Category::Custom) {
-                let filtered: Vec<&ShortcutEntry> = items.iter().filter(|e| {
+                let filtered: Vec<ShortcutEntry> = items.iter().filter(|e| {
                     query.is_empty() || e.description.to_lowercase().contains(&query)
                         || e.bindings.iter().any(|b| b.to_string().to_lowercase().contains(&query))
-                }).collect();
+                }).cloned().collect();
                 if !filtered.is_empty() {
                     any = true;
                     col = col.push(text::title4(Category::Custom.label()));
                     let mut section = settings::section();
                     for entry in filtered {
                         let binds = entry.bindings.iter().map(|b| b.to_string()).collect::<Vec<_>>().join("  |  ");
-                        section = section.add(settings::item(&entry.description, text::body(binds)));
+                        section = section.add(settings::item(entry.description, text::body(binds)));
                     }
                     col = col.push(section);
                 }
@@ -377,7 +352,7 @@ impl AppModel {
         widget::scrollable(col).into()
     }
 
-    fn form_view(&self, form: &CustomForm) -> Element<'_, Message> {
+    fn form_view<'a>(&'a self, form: &'a CustomForm) -> Element<'a, Message> {
         let spacing = theme::active().cosmic().spacing;
         let title = if form.index.is_some() { fl!("edit-shortcut") } else { fl!("add-shortcut") };
         let mut col = widget::column::with_capacity(6).spacing(spacing.space_s);
@@ -397,18 +372,6 @@ impl AppModel {
             .push(button::standard(fl!("cancel")).on_press(Message::CancelForm));
         col = col.push(buttons);
         container(col).padding(16).class(cosmic::theme::Container::Card).into()
-    }
-
-    fn about_view(&self) -> Element<'_, Message> {
-        let spacing = theme::active().cosmic().spacing;
-        widget::column::with_capacity(5)
-            .spacing(spacing.space_s)
-            .push(text::title3(fl!("app-title")))
-            .push(text::body("A simple keyboard shortcuts viewer/editor for the COSMIC desktop."))
-            .push(text::body("Reads and writes COSMIC's native shortcuts config (cosmic-config), so it stays 100% compatible with COSMIC Settings."))
-            .push(text::caption(format!("Config: {}", "com.system76.CosmicSettings.Shortcuts (custom)")))
-            .push(button::standard("Open COSMIC Keyboard Settings").on_press(Message::OpenSystemSettings))
-            .into()
     }
 
     fn save_form(&mut self) {

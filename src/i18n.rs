@@ -1,5 +1,5 @@
 use i18n_embed::{
-    DesktopLanguageRequester,
+    DesktopLanguageRequester, LanguageLoader,
     fluent::{FluentLanguageLoader, fluent_language_loader},
 };
 use rust_embed::RustEmbed;

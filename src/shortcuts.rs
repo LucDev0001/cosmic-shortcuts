@@ -214,6 +214,7 @@ fn action_key(action: &Action, desc: &str) -> String {
 
 pub fn categorize(action: &Action) -> Category {
     use Action::*;
+    #[allow(deprecated)]
     match action {
         Close | Maximize | Fullscreen | Minimize | Resizing(_) | Move(_) | ToggleSticky => Category::ManageWindows,
         Focus(_) | Workspace(_) | LastWorkspace | PreviousWorkspace | NextWorkspace
@@ -225,10 +226,10 @@ pub fn categorize(action: &Action) -> Category {
         ToggleTiling | ToggleStacking | ToggleOrientation | ToggleWindowFloating | SwapWindow
         | Orientation(_) | MigrateWorkspaceToOutput(_) | MigrateWorkspaceToNextOutput
         | MigrateWorkspaceToPreviousOutput => Category::Tiling,
-        System(sys) => match sys {
+        System(sys) => { #[allow(deprecated)] match sys {
             SystemAction::ScreenReader => Category::Accessibility,
             _ => Category::System,
-        },
+        } },
         Terminate | Debug | Disable => Category::System,
         Spawn(_) => Category::Custom,
         _ => Category::System,
@@ -236,6 +237,7 @@ pub fn categorize(action: &Action) -> Category {
 }
 
 pub fn localize_action(action: &Action) -> String {
+    #[allow(deprecated)]
     match action {
         Action::Close => "Close window".into(),
         Action::Maximize => "Maximize window".into(),
@@ -287,6 +289,7 @@ pub fn localize_action(action: &Action) -> String {
         Action::SendToPreviousOutput => "Send to previous output".into(),
         Action::NextOutput => "Next output".into(),
         Action::PreviousOutput => "Previous output".into(),
+        _ => format!("{action:?}"),
     }
 }
 
@@ -329,6 +332,7 @@ pub fn localize_system(sys: &SystemAction) -> String {
         SystemAction::DisplayToggle => "Toggle display".into(),
         SystemAction::TouchpadToggle => "Toggle touchpad".into(),
         SystemAction::ScreenReader => "Toggle screen reader".into(),
+        _ => format!("{sys:?}"),
     }
 }
 
