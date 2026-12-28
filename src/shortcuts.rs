@@ -336,7 +336,3 @@ pub fn localize_system(sys: &SystemAction) -> String {
     }
 }
 
-pub fn binding_display(binding: &Binding) -> String {
-    let s = binding.to_string();
-    if s.is_empty() { "—".into() } else { s }
-}
